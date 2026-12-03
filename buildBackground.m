@@ -716,137 +716,320 @@ paperMaleWinter = [ ...
 
 
 %% ============================================================
-% 11. CHECK MOTILITY TABLE
+% 11. FEMALE SUMMER MOTILITY
 % ============================================================
 
-if length(paperEVT) ~= length(paperFemaleWinter) || ...
-   length(paperEVT) ~= length(paperMaleWinter)
+paperFemaleSummer = [
+    0.40
+    0.12
+    0.08
+    1.30
+    0.06
+    0.36
+    0.05
+    0.14
+    0.08
+    0.03
+    0.05
+    0.04
+    0.07
+    0.04
+    0.03
+    0.08
+    0.05
+    0.02
+    0.04
+    3.33
+    0.04
+    0.46
+    0.08
+    5.83
+    0.02
+    0.13
+    0.02
+    0.11
+    0.61
+    0.65
+    0.04
+    0.03
+    0.04
+    0.24
+    0.11
+    0.05
+    0.03
+    0.10
+];
 
-    error( ...
-        'paperEVT and motility arrays must have equal length.');
+
+%% ============================================================
+% 12. MALE SUMMER MOTILITY
+% ============================================================
+
+paperMaleSummer = [
+    0.29
+    0.16
+    0.07
+    0.40
+    0.12
+    0.08
+    0.14
+    0.29
+    0.09
+    0.05
+    0.11
+    0.15
+    0.11
+    0.15
+    0.08
+    0.12
+    0.08
+    0.16
+    0.10
+    1.10
+    0.15
+    0.12
+    0.19
+    0.10
+    0.15
+    0.09
+    0.18
+    0.08
+    0.36
+    0.10
+    0.14
+    0.07
+    0.19
+    0.18
+    0.20
+    0.07
+    0.08
+    0.20
+];
+
+
+%% ============================================================
+% 13. FEMALE BREEDING MOTILITY
+% ============================================================
+
+paperFemaleBreeding = [
+    0.99
+    0.05
+    0.02
+    0.96
+    0.43
+    0.03
+    0.52
+    1.30
+    12.96
+    0.04
+    0.07
+    0.06
+    0.06
+    0.04
+    12.96
+    12.96
+    0.02
+    0.04
+    0.07
+    0.51
+    0.06
+    0.25
+    0.34
+    0.22
+    0.05
+    0.08
+    0.05
+    0.03
+    0.38
+    0.08
+    0.08
+    0.08
+    0.12
+    0.06
+    0.13
+    0.06
+    0.05
+    0.03
+];
+
+
+%% ============================================================
+% 14. MALE BREEDING MOTILITY
+% ============================================================
+
+paperMaleBreeding = [
+    0.27
+    0.25
+    0.03
+    0.41
+    0.20
+    0.17
+    0.19
+    0.53
+    0.21
+    0.12
+    0.19
+    0.10
+    0.56
+    0.19
+    0.56
+    0.95
+    0.23
+    0.11
+    0.17
+    0.88
+    0.15
+    0.19
+    0.11
+    0.70
+    0.18
+    12.96
+    0.23
+    0.31
+    0.08
+    0.33
+    0.20
+    0.57
+    0.18
+    0.13
+    0.19
+    0.15
+    0.08
+    0.38
+];
+
+
+%% ============================================================
+% 15. CHECK ALL SIX MOTILITY TABLES
+% ============================================================
+
+motilityArrays = {
+    paperFemaleWinter
+    paperFemaleSummer
+    paperFemaleBreeding
+    paperMaleWinter
+    paperMaleSummer
+    paperMaleBreeding
+};
+
+motilityNames = {
+    'Female Winter'
+    'Female Summer'
+    'Female Breeding'
+    'Male Winter'
+    'Male Summer'
+    'Male Breeding'
+};
+
+for s = 1:numel(motilityArrays)
+
+    values = motilityArrays{s};
+
+    if length(paperEVT) ~= length(values)
+
+        error('%s motility array has incorrect length.', ...
+            motilityNames{s});
+
+    end
+
+    if any(~isfinite(values)) || any(values <= 0)
+
+        error('%s contains invalid motility values.', ...
+            motilityNames{s});
+
+    end
 
 end
 
 
 %% ============================================================
-% 12. CREATE WINTER MOTILITY FIELDS
+% 16. CREATE SIX SEASONAL MOTILITY FIELDS
 % ============================================================
 
-MuFemaleWinter = ...
-    nan(nModelRows,nModelCols);
+MuFemaleWinter = nan(nModelRows,nModelCols);
+MuFemaleSummer = nan(nModelRows,nModelCols);
+MuFemaleBreeding = nan(nModelRows,nModelCols);
+
+MuMaleWinter = nan(nModelRows,nModelCols);
+MuMaleSummer = nan(nModelRows,nModelCols);
+MuMaleBreeding = nan(nModelRows,nModelCols);
 
 
-MuMaleWinter = ...
-    nan(nModelRows,nModelCols);
-
-
-fprintf('\nAssigning winter motility coefficients...\n');
+fprintf('\nAssigning seasonal motility coefficients...\n');
 
 
 for k = 1:length(paperEVT)
 
-    code = ...
-        paperEVT(k);
+    code = paperEVT(k);
 
+    mask = Landscape == code;
 
-    mask = ...
-        Landscape == code;
+    MuFemaleWinter(mask) = paperFemaleWinter(k);
+    MuFemaleSummer(mask) = paperFemaleSummer(k);
+    MuFemaleBreeding(mask) = paperFemaleBreeding(k);
 
-
-    MuFemaleWinter(mask) = ...
-        paperFemaleWinter(k);
-
-
-    MuMaleWinter(mask) = ...
-        paperMaleWinter(k);
+    MuMaleWinter(mask) = paperMaleWinter(k);
+    MuMaleSummer(mask) = paperMaleSummer(k);
+    MuMaleBreeding(mask) = paperMaleBreeding(k);
 
 end
 
 
 %% ============================================================
-% 13. CHECK FOR PAPER CLASSES WITHOUT MOTILITY
+% 17. CHECK ALL MOTILITY FIELDS
+% ============================================================
+
+allMotilityFields = {
+    MuFemaleWinter
+    MuFemaleSummer
+    MuFemaleBreeding
+    MuMaleWinter
+    MuMaleSummer
+    MuMaleBreeding
+};
+
+for s = 1:numel(allMotilityFields)
+
+    field = allMotilityFields{s};
+
+    if any(~isfinite(field(:))) || any(field(:) <= 0)
+
+        error('Invalid values in %s motility field.', ...
+            motilityNames{s});
+
+    end
+
+end
+
+
+%% ============================================================
+% 18. CHECK FOR UNMAPPED LANDSCAPE CELLS
 % ============================================================
 
 unknownMotility = ...
     (Landscape > 0) & ...
-    (isnan(MuFemaleWinter) | isnan(MuMaleWinter));
+    (isnan(MuFemaleWinter) | ...
+     isnan(MuFemaleSummer) | ...
+     isnan(MuFemaleBreeding) | ...
+     isnan(MuMaleWinter) | ...
+     isnan(MuMaleSummer) | ...
+     isnan(MuMaleBreeding));
 
 
 if any(unknownMotility(:))
 
-    missingCodes = ...
-        unique(Landscape(unknownMotility));
+    missingCodes = unique(Landscape(unknownMotility));
 
-
-    fprintf('\n');
-    fprintf('============================================\n');
-    fprintf(' GARLICK EVT CLASSES WITHOUT MOTILITY\n');
-    fprintf('============================================\n');
-
-    fprintf('\n');
+    fprintf('\nGarlick EVT classes without motility:\n');
 
     disp(missingCodes');
 
-
-    error([ ...
-        'The crosswalk produced Garlick EVT classes ' ...
-        'that are not in the motility table.']);
+    error('Missing seasonal motility assignments detected.');
 
 end
 
 
-%% ============================================================
-% 14. CHECK MOTILITY VALUES
-% ============================================================
-
-if any(~isfinite(MuFemaleWinter(:))) || ...
-   any(MuFemaleWinter(:) <= 0)
-
-    error( ...
-        'Invalid female winter motility values detected.');
-
-end
-
-
-if any(~isfinite(MuMaleWinter(:))) || ...
-   any(MuMaleWinter(:) <= 0)
-
-    error( ...
-        'Invalid male winter motility values detected.');
-
-end
-
-
-%% ============================================================
-% 15. SEASONAL MOTILITY
-% ============================================================
-%
-% At this point the available table contains the winter
-% motility values.
-%
-% Therefore summer and breeding use the same spatial
-% motility structure until their separate Table 2 values
-% are inserted.
-%
-% The seasonal fields are still created so that the
-% simulation engine can switch seasons without changing
-% its interface.
-%
-% ============================================================
-
-MuFemaleSummer = ...
-    MuFemaleWinter;
-
-MuFemaleBreeding = ...
-    MuFemaleWinter;
-
-
-MuMaleSummer = ...
-    MuMaleWinter;
-
-MuMaleBreeding = ...
-    MuMaleWinter;
-
+fprintf('All six seasonal motility fields assigned successfully.\n');
 
 %% ============================================================
 % 16. LOCAL 3-km HOMOGENIZATION
