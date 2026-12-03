@@ -1032,60 +1032,61 @@ end
 fprintf('All six seasonal motility fields assigned successfully.\n');
 
 %% ============================================================
-% 16. LOCAL 3-km HOMOGENIZATION
-% ============================================================
-%
-% 3 km / 0.6 km = 5
-%
-% Therefore each local homogenization region contains
-% at most 5 x 5 model cells.
-%
-% The harmonic mean is calculated independently for each
-% local block.
-%
+% 16. LOCAL HOMOGENIZATION
 % ============================================================
 
-fprintf('\nPerforming local 3-km homogenization...\n');
+fprintf('\nPerforming local homogenization...\n');
 
+seasonNames = {'Summer','Breeding','Winter'};
 
-mubarFemaleSummer = ...
-    localHarmonicMean( ...
-        MuFemaleSummer, ...
+for s = 1:numel(seasonNames)
+
+    season = seasonNames{s};
+
+    % Retrieve physical motility fields
+    MuF = eval(['MuFemale' season]);
+    MuM = eval(['MuMale' season]);
+
+    % Local harmonic mean of motility
+    mubarF = 1 ./ localCellAverage(1 ./ MuF, ...
         homogenizationFactor);
 
-
-mubarFemaleBreeding = ...
-    localHarmonicMean( ...
-        MuFemaleBreeding, ...
+    mubarM = 1 ./ localCellAverage(1 ./ MuM, ...
         homogenizationFactor);
 
+    % Seasonal population normalization constants
+    CFseason = NF / ...
+        (sum(1 ./ MuF,'all') * cellArea);
 
-mubarFemaleWinter = ...
-    localHarmonicMean( ...
-        MuFemaleWinter, ...
-        homogenizationFactor);
+    CMseason = NM / ...
+        (sum(1 ./ MuM,'all') * cellArea);
 
+    % Garlick steady-state susceptible densities
+    S_hatF = CFseason ./ MuF;
+    S_hatM = CMseason ./ MuM;
 
-mubarMaleSummer = ...
-    localHarmonicMean( ...
-        MuMaleSummer, ...
-        homogenizationFactor);
+    % Store local motility averages
+    ParSets.(['mubarFemale' season]) = mubarF;
+    ParSets.(['mubarMale' season]) = mubarM;
 
+    % Store seasonal population constants
+    ParSets.(['CF' season]) = CFseason;
+    ParSets.(['CM' season]) = CMseason;
 
-mubarMaleBreeding = ...
-    localHarmonicMean( ...
-        MuMaleBreeding, ...
-        homogenizationFactor);
+    % Store local averages of reciprocal motility
+    ParSets.(['meanInvMuF' season]) = ...
+        localCellAverage(1 ./ MuF, homogenizationFactor);
 
+    ParSets.(['meanInvMuM' season]) = ...
+        localCellAverage(1 ./ MuM, homogenizationFactor);
 
-mubarMaleWinter = ...
-    localHarmonicMean( ...
-        MuMaleWinter, ...
-        homogenizationFactor);
+    % Store steady-state susceptible densities
+    ParSets.(['SHatFemale' season]) = S_hatF;
+    ParSets.(['SHatMale' season]) = S_hatM;
 
+end
 
-fprintf('Local 3-km homogenization complete.\n');
-
+fprintf('Local homogenization complete.\n');
 
 %% ============================================================
 % 17. STORE PHYSICAL MOTILITY IN PARSETS
@@ -1208,26 +1209,13 @@ Mu.MaleHomWinter = ...
 
 mubar = struct();
 
+mubar.FemaleSummer   = ParSets.mubarFemaleSummer;
+mubar.FemaleBreeding = ParSets.mubarFemaleBreeding;
+mubar.FemaleWinter   = ParSets.mubarFemaleWinter;
 
-mubar.FemaleSummer = ...
-    mubarFemaleSummer;
-
-mubar.FemaleBreeding = ...
-    mubarFemaleBreeding;
-
-mubar.FemaleWinter = ...
-    mubarFemaleWinter;
-
-
-mubar.MaleSummer = ...
-    mubarMaleSummer;
-
-mubar.MaleBreeding = ...
-    mubarMaleBreeding;
-
-mubar.MaleWinter = ...
-    mubarMaleWinter;
-
+mubar.MaleSummer     = ParSets.mubarMaleSummer;
+mubar.MaleBreeding   = ParSets.mubarMaleBreeding;
+mubar.MaleWinter     = ParSets.mubarMaleWinter;
 
 %% ============================================================
 % 22. INITIAL SUMMER SUSCEPTIBLE POPULATIONS
@@ -1374,69 +1362,37 @@ end
 
 
 %% ============================================================
-% LOCAL FUNCTION
-% LOCAL 3-km HARMONIC MEAN
+% LOCAL CELL AVERAGE
 % ============================================================
 
-function mubar = ...
-    localHarmonicMean(mu,blockSize)
+function averagedField = ...
+    localCellAverage(field,blockSize)
 
+[nRows,nCols] = size(field);
 
-[nRows,nCols] = ...
-    size(mu);
-
-
-mubar = ...
-    zeros(nRows,nCols);
-
+averagedField = nan(nRows,nCols);
 
 for rStart = 1:blockSize:nRows
 
-    rEnd = ...
-        min(rStart + blockSize - 1,nRows);
-
+    rEnd = min(rStart + blockSize - 1,nRows);
 
     for cStart = 1:blockSize:nCols
 
-        cEnd = ...
-            min(cStart + blockSize - 1,nCols);
+        cEnd = min(cStart + blockSize - 1,nCols);
 
+        block = field(rStart:rEnd,cStart:cEnd);
 
-        block = ...
-            mu(rStart:rEnd,cStart:cEnd);
+        valid = isfinite(block);
 
-
-        valid = ...
-            isfinite(block) & ...
-            block > 0;
-
-
-        values = ...
-            block(valid);
-
-
-        if isempty(values)
-
-            mubar( ...
-                rStart:rEnd, ...
-                cStart:cEnd) = NaN;
-
-        else
-
-            harmonicValue = ...
-                numel(values) / ...
-                sum(1 ./ values);
-
-
-            mubar( ...
-                rStart:rEnd, ...
-                cStart:cEnd) = ...
-                harmonicValue;
-
+        if ~any(valid(:))
+            error('Empty or invalid homogenization cell.');
         end
 
+        averagedValue = mean(block(valid));
+
+        averagedField(rStart:rEnd,cStart:cEnd) = ...
+            averagedValue;
+
     end
-
 end
-
 end
