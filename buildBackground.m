@@ -1036,6 +1036,7 @@ fprintf('All six seasonal motility fields assigned successfully.\n');
 % ============================================================
 
 fprintf('\nPerforming local homogenization...\n');
+ParSets = struct();
 
 seasonNames = {'Summer','Breeding','Winter'};
 
@@ -1092,9 +1093,6 @@ fprintf('Local homogenization complete.\n');
 % 17. STORE PHYSICAL MOTILITY IN PARSETS
 % ============================================================
 
-ParSets = struct();
-
-
 ParSets.MuFemaleSummer = ...
     MuFemaleSummer;
 
@@ -1120,24 +1118,23 @@ ParSets.MuMaleWinter = ...
 % ============================================================
 
 ParSets.MuFemaleHomSummer = ...
-    mubarFemaleSummer;
+    ParSets.mubarFemaleSummer;
 
 ParSets.MuFemaleHomBreeding = ...
-    mubarFemaleBreeding;
+    ParSets.mubarFemaleBreeding;
 
 ParSets.MuFemaleHomWinter = ...
-    mubarFemaleWinter;
+    ParSets.mubarFemaleWinter;
 
 
 ParSets.MuMaleHomSummer = ...
-    mubarMaleSummer;
+    ParSets.mubarMaleSummer;
 
 ParSets.MuMaleHomBreeding = ...
-    mubarMaleBreeding;
+    ParSets.mubarMaleBreeding;
 
 ParSets.MuMaleHomWinter = ...
-    mubarMaleWinter;
-
+    ParSets.mubarMaleWinter;
 
 %% ============================================================
 % 19. STORE MODEL INFORMATION
@@ -1162,45 +1159,24 @@ ParSets.Landscape = ...
 
 Mu = struct();
 
+% Original seasonal motility
+Mu.FemaleSummer   = MuFemaleSummer;
+Mu.FemaleBreeding = MuFemaleBreeding;
+Mu.FemaleWinter   = MuFemaleWinter;
 
-Mu.FemaleSummer = ...
-    MuFemaleSummer;
-
-Mu.FemaleBreeding = ...
-    MuFemaleBreeding;
-
-Mu.FemaleWinter = ...
-    MuFemaleWinter;
-
-
-Mu.MaleSummer = ...
-    MuMaleSummer;
-
-Mu.MaleBreeding = ...
-    MuMaleBreeding;
-
-Mu.MaleWinter = ...
-    MuMaleWinter;
+Mu.MaleSummer     = MuMaleSummer;
+Mu.MaleBreeding   = MuMaleBreeding;
+Mu.MaleWinter     = MuMaleWinter;
 
 
-Mu.FemaleHomSummer = ...
-    mubarFemaleSummer;
+% Homogenized seasonal motility
+Mu.FemaleHomSummer = ParSets.mubarFemaleSummer;
+Mu.FemaleHomBreeding = ParSets.mubarFemaleBreeding;
+Mu.FemaleHomWinter = ParSets.mubarFemaleWinter;
 
-Mu.FemaleHomBreeding = ...
-    mubarFemaleBreeding;
-
-Mu.FemaleHomWinter = ...
-    mubarFemaleWinter;
-
-
-Mu.MaleHomSummer = ...
-    mubarMaleSummer;
-
-Mu.MaleHomBreeding = ...
-    mubarMaleBreeding;
-
-Mu.MaleHomWinter = ...
-    mubarMaleWinter;
+Mu.MaleHomSummer = ParSets.mubarMaleSummer;
+Mu.MaleHomBreeding = ParSets.mubarMaleBreeding;
+Mu.MaleHomWinter = ParSets.mubarMaleWinter;
 
 
 %% ============================================================
