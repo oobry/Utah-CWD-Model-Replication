@@ -71,10 +71,8 @@
 %
 % ============================================================
 
-
 clear;
 clc;
-
 
 %% ============================================================
 % 1. INPUT LANDFIRE RASTER
@@ -84,21 +82,22 @@ tifFile = fullfile( ...
     'data', ...
     'LF2025_EVT_cropped5percent.tif');
 
-
 if ~isfile(tifFile)
-
     error( ...
         'LANDFIRE file not found: %s', ...
         tifFile);
-
 end
-
 
 %% ============================================================
 % 2. MODEL PARAMETERS
 % ============================================================
 
 params = struct();
+% Enter verified river endpoints [column,row] on the 600 m grid.
+% Retained endpoints from the latest initialization file; verify against raster.
+params.riverEndpoints = [152.0548, -1.6689; -3.2420, 192.0906];
+% A point on the retained side (La Sal hotspot), in grid fractions.
+params.riverKeepFraction = [0.905,0.243];
 
 
 %% ------------------------------------------------------------
@@ -111,7 +110,6 @@ params.NM = 4070;
 params.Ntotal = ...
     params.NF + params.NM;
 
-
 %% ------------------------------------------------------------
 % Spatial resolution
 % ------------------------------------------------------------
@@ -121,7 +119,6 @@ params.dy = 0.6;
 
 params.cellArea = ...
     params.dx * params.dy;
-
 
 %% ============================================================
 % 3. SIMULATION TIME
@@ -139,26 +136,50 @@ params.dt = 5.0;
 
 params.outputDt = 5.0;
 
+% Select a validation case: 1 = diffusion without clipping,
+% 2 = diffusion with clipping, 3 = reaction-diffusion with clipping,
+% 0 = normal ten-year fixed-season simulation.
+validationCase = 1;
+params.conservationTolerance = 1e-10;
+switch validationCase
+    case 0
+        params.diffusionOnly = false;
+        params.enablePositivityClipping = true;
+    case 1
+        params.diffusionOnly = true;
+        params.enablePositivityClipping = false;
+    case 2
+        params.diffusionOnly = true;
+        params.enablePositivityClipping = true;
+    case 3
+        params.diffusionOnly = false;
+        params.enablePositivityClipping = true;
+    otherwise
+        error('validationCase must be 0, 1, 2, or 3.');
+end
+if validationCase ~= 0
+    params.T = 100;
+end
 
 %% ============================================================
 % 4. SEASONALITY
 % ============================================================
+
+% The supplied solver supports a single fixed season per call.
+params.useSeasonalTransitions = false;
 
 params.seasonNames = { ...
     'summer', ...
     'breeding', ...
     'winter' };
 
-
-params.seasonLength = [ ...
+params.seasonLengths = [ ...
     153, ...
      61, ...
     151 ];
 
-
 params.yearLength = ...
-    sum(params.seasonLength);
-
+    sum(params.seasonLengths);
 
 %% ============================================================
 % 5. DIRECT TRANSMISSION
@@ -170,57 +191,41 @@ params.betaMF = 0.000625;
 params.betaFM = 0.0019;
 params.betaMM = 0.0019;
 
-
 % ------------------------------------------------------------
 % Summer
 % ------------------------------------------------------------
 
-params.betaFF_summer = ...
-    params.betaFF;
+params.betaFF_summer = params.betaFF;
 
-params.betaMF_summer = ...
-    params.betaMF;
+params.betaMF_summer = params.betaMF;
 
-params.betaFM_summer = ...
-    params.betaFM;
+params.betaFM_summer = params.betaFM;
 
-params.betaMM_summer = ...
-    params.betaMM;
-
+params.betaMM_summer = params.betaMM;
 
 % ------------------------------------------------------------
 % Breeding
 % ------------------------------------------------------------
 
-params.betaFF_breeding = ...
-    params.betaFF;
+params.betaFF_breeding = params.betaFF;
 
-params.betaMF_breeding = ...
-    params.betaMF;
+params.betaMF_breeding = params.betaMF;
 
-params.betaFM_breeding = ...
-    params.betaFM;
+params.betaFM_breeding = params.betaFM;
 
-params.betaMM_breeding = ...
-    params.betaMM;
-
+params.betaMM_breeding = params.betaMM;
 
 % ------------------------------------------------------------
 % Winter
 % ------------------------------------------------------------
 
-params.betaFF_winter = ...
-    params.betaFF;
+params.betaFF_winter = params.betaFF;
 
-params.betaMF_winter = ...
-    params.betaMF;
+params.betaMF_winter = params.betaMF;
 
-params.betaFM_winter = ...
-    params.betaFM;
+params.betaFM_winter = params.betaFM;
 
-params.betaMM_winter = ...
-    params.betaMM;
-
+params.betaMM_winter = params.betaMM;
 
 %% ============================================================
 % 6. ENVIRONMENTAL TRANSMISSION
@@ -228,7 +233,6 @@ params.betaMM_winter = ...
 
 params.gammaF = 0.0022;
 params.gammaM = 0.0022;
-
 
 %% ============================================================
 % 7. ENVIRONMENTAL CONTAMINATION
@@ -240,13 +244,11 @@ params.alphaM = 0.00030411;
 params.alphaDF = 0.1;
 params.alphaDM = 0.1;
 
-
 %% ============================================================
 % 8. CWD MORTALITY
 % ============================================================
 
 params.omega = 0.0013;
-
 
 %% ============================================================
 % 9. ENVIRONMENTAL DECAY
@@ -254,13 +256,11 @@ params.omega = 0.0013;
 
 params.delta = 0.007;
 
-
 %% ============================================================
 % 10. CULLING
 % ============================================================
 
 params.phi = 0;
-
 
 %% ============================================================
 % 11. BUILD SPATIAL BACKGROUND
@@ -280,7 +280,6 @@ params.phi = 0;
         params.NM, ...
         params.cellArea);
 
-
 %% ============================================================
 % 12. CHECK REQUIRED SEASONAL FIELDS
 % ============================================================
@@ -293,44 +292,31 @@ requiredFields = { ...
     'MuMaleBreeding', ...
     'MuMaleWinter' };
 
-
 for k = 1:length(requiredFields)
-
     if ~isfield(ParSets,requiredFields{k})
-
         error( ...
             ['buildBackground did not return ' ...
              'the required seasonal field: %s'], ...
             requiredFields{k});
-
     end
 
 end
-
 
 %% ============================================================
 % 13. STORE SEASONAL MOTILITY FIELDS
 % ============================================================
 
-params.MuFemaleSummer = ...
-    ParSets.MuFemaleSummer;
+params.MuFemaleSummer = ParSets.MuFemaleSummer;
 
-params.MuFemaleBreeding = ...
-    ParSets.MuFemaleBreeding;
+params.MuFemaleBreeding = ParSets.MuFemaleBreeding;
 
-params.MuFemaleWinter = ...
-    ParSets.MuFemaleWinter;
+params.MuFemaleWinter = ParSets.MuFemaleWinter;
 
+params.MuMaleSummer = ParSets.MuMaleSummer;
 
-params.MuMaleSummer = ...
-    ParSets.MuMaleSummer;
+params.MuMaleBreeding = ParSets.MuMaleBreeding;
 
-params.MuMaleBreeding = ...
-    ParSets.MuMaleBreeding;
-
-params.MuMaleWinter = ...
-    ParSets.MuMaleWinter;
-
+params.MuMaleWinter = ParSets.MuMaleWinter;
 
 %% ============================================================
 % 14. INITIAL SEASON
@@ -339,46 +325,33 @@ params.MuMaleWinter = ...
 params.currentSeason = ...
     'summer';
 
+params.MuFemale = params.MuFemaleSummer;
 
-params.MuFemale = ...
-    params.MuFemaleSummer;
-
-params.MuMale = ...
-    params.MuMaleSummer;
-
+params.MuMale = params.MuMaleSummer;
 
 %% ============================================================
 % 15. CHECK MOTILITY
 % ============================================================
 
 if any(params.MuFemale(:) <= 0)
-
     error( ...
         'Summer female motility contains zero or negative values.');
-
 end
-
 
 if any(params.MuMale(:) <= 0)
-
     error( ...
         'Summer male motility contains zero or negative values.');
-
 end
-
 
 %% ============================================================
 % 16. INITIAL SUSCEPTIBLE POPULATION
 % ============================================================
 
-[SF0,SM0,CF,CM] = ...
-    initializeGarlickSusceptibles( ...
-        params.MuFemale, ...
-        params.MuMale, ...
-        params.NF, ...
-        params.NM, ...
-        params.cellArea);
-
+% Use the fine-scale seasonal equilibrium from buildBackground.
+SF0 = ParSets.SHatFemaleSummer;
+SM0 = ParSets.SHatMaleSummer;
+CF = ParSets.CFSummer;
+CM = ParSets.CMSummer;
 
 %% ============================================================
 % 17. INITIAL POPULATION CHECK
@@ -389,7 +362,6 @@ SF_initial = ...
 
 SM_initial = ...
     sum(SM0(:)) * params.cellArea;
-
 
 fprintf('\n');
 fprintf('============================================\n');
@@ -407,7 +379,6 @@ fprintf(' Males:   %.2f\n', ...
 fprintf(' Total:   %.2f\n', ...
     params.Ntotal);
 
-
 fprintf('\nCalculated summer population:\n');
 
 fprintf(' Females: %.2f\n', ...
@@ -418,7 +389,6 @@ fprintf(' Males:   %.2f\n', ...
 
 fprintf(' Total:   %.2f\n', ...
     SF_initial + SM_initial);
-
 
 %% ============================================================
 % 18. INITIAL INFECTED POPULATION
@@ -433,7 +403,6 @@ fprintf(' Total:   %.2f\n', ...
 
 IF_target = 47;
 IM_target = 32;
-
 
 %% ============================================================
 % 19. APPROXIMATE LA SAL MOUNTAINS LOCATION
@@ -460,7 +429,6 @@ IM_target = 32;
 laSalXFraction = 0.905;
 laSalYFraction = 0.243;
 
-
 %% ============================================================
 % 20. CONVERT RASTER POSITION TO MODEL-GRID CELL
 % ============================================================
@@ -468,18 +436,15 @@ laSalYFraction = 0.243;
 [L1,L2] = ...
     size(SF0);
 
-
 % Column increases from left to right
 
 laSalCol = ...
     round(laSalXFraction * L2);
 
-
 % Row increases from top to bottom in the MATLAB raster
 
 laSalRow = ...
     round(laSalYFraction * L1);
-
 
 % Make sure the selected location is inside the model grid
 
@@ -488,7 +453,6 @@ laSalRow = ...
 
 laSalCol = ...
     max(1,min(L2,laSalCol));
-
 
 %% ============================================================
 % 21. DISPLAY INITIAL INFECTION LOCATION
@@ -517,7 +481,6 @@ fprintf(' Column: %d / %d\n', ...
     laSalCol, ...
     L2);
 
-
 %% ============================================================
 % 22. INITIAL INFECTION DISTRIBUTION
 % ============================================================
@@ -536,15 +499,12 @@ fprintf(' Column: %d / %d\n', ...
 [xGrid,yGrid] = ...
     meshgrid(1:L2,1:L1);
 
-
 sigma = 2;
-
 
 infectionMask = exp( ...
     -((xGrid-laSalCol).^2 + ...
       (yGrid-laSalRow).^2) ./ ...
       (2*sigma^2));
-
 
 %% ============================================================
 % 23. INITIAL INFECTED FEMALES
@@ -552,7 +512,8 @@ infectionMask = exp( ...
 
 IF0 = ...
     SF0 .* infectionMask;
-
+IF0(~ParSets.DomainMask)=0;
+assert(sum(IF0(:))>0,'Female hotspot has no active population.');
 
 % Normalize to exactly 47 infected females
 
@@ -561,14 +522,14 @@ IF0 = ...
     (IF_target / ...
     (sum(IF0(:)) * params.cellArea));
 
-
 %% ============================================================
 % 24. INITIAL INFECTED MALES
 % ============================================================
 
 IM0 = ...
     SM0 .* infectionMask;
-
+IM0(~ParSets.DomainMask)=0;
+assert(sum(IM0(:))>0,'Male hotspot has no active population.');
 
 % Normalize to exactly 32 infected males
 
@@ -577,14 +538,12 @@ IM0 = ...
     (IM_target / ...
     (sum(IM0(:)) * params.cellArea));
 
-
 %% ============================================================
 % 25. INITIAL ENVIRONMENTAL HAZARD
 % ============================================================
 
 H0 = ...
     zeros(size(SF0));
-
 
 %% ============================================================
 % 26. INITIAL CONDITION CHECK
@@ -596,7 +555,6 @@ initialIF = ...
 initialIM = ...
     sum(IM0(:)) * params.cellArea;
 
-
 fprintf('\n');
 fprintf('============================================\n');
 fprintf(' INITIAL CONDITIONS\n');
@@ -606,7 +564,6 @@ fprintf('\nInitial season:\n');
 
 fprintf(' %s\n', ...
     params.currentSeason);
-
 
 fprintf('\nInitial infected population:\n');
 
@@ -618,7 +575,6 @@ fprintf(' Male:   %.2f\n', ...
 
 fprintf(' Total:  %.2f\n', ...
     initialIF + initialIM);
-
 
 %% ============================================================
 % 27. VERIFY INITIAL INFECTION LOCATION
@@ -647,7 +603,6 @@ plot( ...
     'MarkerSize',12, ...
     'LineWidth',2);
 
-
 title('Initial CWD Location - Approximate La Sal Mountains');
 
 xlabel('Model column');
@@ -656,7 +611,6 @@ ylabel('Model row');
 colorbar;
 
 hold off;
-
 
 %% ============================================================
 % 28. SEASONAL SETTINGS
@@ -679,14 +633,12 @@ fprintf(' 151 days\n');
 fprintf('Annual cycle:\n');
 fprintf(' 365 days\n');
 
-
 %% ============================================================
 % 29. MOTILITY RANGE
 % ============================================================
 
 fprintf('\n');
 fprintf('Seasonal motility ranges:\n');
-
 
 fprintf('\nFemale:\n');
 
@@ -702,7 +654,6 @@ fprintf(' Winter:   %.6g to %.6g\n', ...
     min(params.MuFemaleWinter(:)), ...
     max(params.MuFemaleWinter(:)));
 
-
 fprintf('\nMale:\n');
 
 fprintf(' Summer:   %.6g to %.6g\n', ...
@@ -716,7 +667,6 @@ fprintf(' Breeding: %.6g to %.6g\n', ...
 fprintf(' Winter:   %.6g to %.6g\n', ...
     min(params.MuMaleWinter(:)), ...
     max(params.MuMaleWinter(:)));
-
 
 %% ============================================================
 % 30. RUN HOMOGENIZED GARLICK MODEL
@@ -737,7 +687,6 @@ results = ...
         CF, ...
         CM);
 
-
 %% ============================================================
 % 31. SAVE OUTPUTS
 % ============================================================
@@ -746,7 +695,6 @@ saveOutputs( ...
     results, ...
     Landscape, ...
     tifFile);
-
 
 %% ============================================================
 % 32. FINAL SUMMARY
@@ -768,7 +716,6 @@ fprintf('Final infected total:   %.4f\n', ...
 
 fprintf('\nOutputs saved successfully.\n');
 
-
 %% ============================================================
 % LOCAL FUNCTION:
 % INITIALIZE GARLICK STEADY-STATE SUSCEPTIBLES
@@ -782,29 +729,23 @@ function [SF,SM,CF,CM] = ...
         NM, ...
         cellArea)
 
-
 invMuF = ...
     1 ./ MuFemale;
 
 invMuM = ...
     1 ./ MuMale;
 
-
 CF = ...
     NF / ...
     (sum(invMuF(:)) * cellArea);
-
 
 CM = ...
     NM / ...
     (sum(invMuM(:)) * cellArea);
 
-
 SF = ...
     CF .* invMuF;
 
-
 SM = ...
     CM .* invMuM;
-
 end
